@@ -1,53 +1,63 @@
 const API_URL = import.meta.env.VITE_API_URL ?? '';
 
 const RETRYABLE = new Set([502, 503, 504]);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const MAX_ATTEMPTS = 4;
+const TIMEOUT_MS = 4000;
+const RETRY_DELAY_MS = 500;
 
-async function request(path, { method = 'GET', body, token } = {}) {
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Only reads and sign-in are safe to replay; other writes are sent once.
+const isReplayable = (method, path) => method === 'GET' || path === '/auth/login';
+
+const isTransientFailure = (err) => err.name === 'AbortError' || err instanceof TypeError;
+
+function buildOptions({ method, body, token }) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
+  return { method, headers, body: body ? JSON.stringify(body) : undefined };
+}
 
-  // Only reads and login are safe to replay; other writes are sent once.
-  const safe = method === 'GET' || path === '/auth/login';
-  const attempts = safe ? 4 : 1;
-  let lastErr;
-
-  for (let i = 0; i < attempts; i++) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 4000);
-    try {
-      const res = await fetch(`${API_URL}/api${path}`, {
-        method,
-        headers,
-        body: body ? JSON.stringify(body) : undefined,
-        signal: ctrl.signal,
-      });
-      const last = i === attempts - 1;
-      if (safe && !last && RETRYABLE.has(res.status)) {
-        await sleep(500);
-        continue;
-      }
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const err = new Error(data.error || `Request failed (${res.status})`);
-        err.status = res.status;
-        throw err;
-      }
-      return data;
-    } catch (err) {
-      if (err.name === 'AbortError' || err instanceof TypeError) {
-        lastErr = err;
-        if (i < attempts - 1) {
-          await sleep(500);
-          continue;
-        }
-      }
-      throw err;
-    } finally {
-      clearTimeout(timer);
-    }
+async function fetchWithTimeout(url, options) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
   }
-  throw lastErr;
+}
+
+async function readResponse(res) {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+async function request(path, { method = 'GET', body, token } = {}) {
+  const options = buildOptions({ method, body, token });
+  const attempts = isReplayable(method, path) ? MAX_ATTEMPTS : 1;
+
+  for (let attempt = 1; ; attempt++) {
+    const last = attempt >= attempts;
+    let res;
+    try {
+      res = await fetchWithTimeout(`${API_URL}/api${path}`, options);
+    } catch (err) {
+      if (last || !isTransientFailure(err)) throw err;
+      await sleep(RETRY_DELAY_MS);
+      continue;
+    }
+    if (!last && RETRYABLE.has(res.status)) {
+      await sleep(RETRY_DELAY_MS);
+      continue;
+    }
+    return readResponse(res);
+  }
 }
 
 export const api = {
