@@ -11,7 +11,12 @@ describe('API client', () => {
 
   beforeEach(() => {
     fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
+    // The client adds an abort signal for its timeout; assertions ignore it.
+    vi.stubGlobal('fetch', (url, options) => {
+      const rest = { ...options };
+      delete rest.signal;
+      return fetchMock(url, rest);
+    });
   });
 
   // This protects query filtering and bearer authentication for the list endpoint.
