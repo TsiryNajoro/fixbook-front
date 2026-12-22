@@ -23,7 +23,7 @@ async function request(path, { method = 'GET', body, token } = {}) {
         signal: ctrl.signal,
       });
       const last = i === attempts - 1;
-      if (safe && !last && (RETRYABLE.has(res.status) || (method === 'GET' && res.status === 500))) {
+      if (safe && !last && RETRYABLE.has(res.status)) {
         await sleep(500);
         continue;
       }
