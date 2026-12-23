@@ -4,6 +4,8 @@ const RETRYABLE = new Set([502, 503, 504]);
 const MAX_ATTEMPTS = 4;
 const TIMEOUT_MS = 4000;
 const RETRY_DELAY_MS = 500;
+const WRITE_TIMEOUT_MS = 15000;
+const WRITE_UNAVAILABLE = 'Saving is temporarily unavailable. Please try again in a moment.';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -18,9 +20,9 @@ function buildOptions({ method, body, token }) {
   return { method, headers, body: body ? JSON.stringify(body) : undefined };
 }
 
-async function fetchWithTimeout(url, options) {
+async function fetchWithTimeout(url, options, timeoutMs = TIMEOUT_MS) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...options, signal: controller.signal });
   } finally {
@@ -38,15 +40,16 @@ async function readResponse(res) {
   return data;
 }
 
-async function request(path, { method = 'GET', body, token } = {}) {
+async function send(path, { method = 'GET', body, token } = {}) {
   const options = buildOptions({ method, body, token });
   const attempts = isReplayable(method, path) ? MAX_ATTEMPTS : 1;
+  const timeout = timeoutFor(method, path);
 
   for (let attempt = 1; ; attempt++) {
     const last = attempt >= attempts;
     let res;
     try {
-      res = await fetchWithTimeout(`${API_URL}/api${path}`, options);
+      res = await fetchWithTimeout(`${API_URL}/api${path}`, options, timeout);
     } catch (err) {
       if (last || !isTransientFailure(err)) throw err;
       await sleep(RETRY_DELAY_MS);
@@ -57,6 +60,21 @@ async function request(path, { method = 'GET', body, token } = {}) {
       continue;
     }
     return readResponse(res);
+  }
+}
+
+const timeoutFor = (method, path) => (isReplayable(method, path) ? TIMEOUT_MS : WRITE_TIMEOUT_MS);
+const isOutage = (err) => isTransientFailure(err) || err.status >= 500;
+
+// A write that fails because the service is down gets one clear message on every page.
+async function request(path, options = {}) {
+  try {
+    return await send(path, options);
+  } catch (err) {
+    if (isReplayable(options.method ?? 'GET', path) || !isOutage(err)) throw err;
+    const unavailable = new Error(WRITE_UNAVAILABLE);
+    unavailable.status = err.status ?? 0;
+    throw unavailable;
   }
 }
 
