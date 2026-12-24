@@ -1,3 +1,4 @@
+import { makeGuard } from '../utils/guard.js';
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, CornerDownRight } from 'lucide-react';
@@ -15,6 +16,7 @@ export default function ProblemDetail() {
 
   const [problem, setProblem] = useState(null);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
 
   // Problem edit state
   const [editingProblem, setEditingProblem] = useState(false);
@@ -76,7 +78,7 @@ export default function ProblemDetail() {
     (v) => String(v.validator?._id || v.validator) === String(user.id)
   );
 
-  async function saveProblem() {
+  async function rawSaveProblem() {
     const { problem: updated } = await api.updateProblem(token, id, {
       ...form,
       tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean),
@@ -85,7 +87,7 @@ export default function ProblemDetail() {
     setEditingProblem(false);
   }
 
-  async function saveSolution() {
+  async function rawSaveSolution() {
     const { problem: updated } = await api.updateSolution(token, id, {
       description: solutionDesc,
       troubleshootingSteps: steps.filter((s) => s.trim()),
@@ -94,7 +96,7 @@ export default function ProblemDetail() {
     setEditingSolution(false);
   }
 
-  async function handleDeleteSolution() {
+  async function rawHandleDeleteSolution() {
     const { problem: updated } = await api.deleteSolution(token, id);
     setProblem(updated);
     setSolutionDesc('');
@@ -102,23 +104,19 @@ export default function ProblemDetail() {
     setDialog(null);
   }
 
-  async function submitValidation(e) {
+  async function rawSubmitValidation(e) {
     e.preventDefault();
-    try {
-      const { problem: updated } = await api.addValidation(token, id, comment);
-      setProblem(updated);
-      setComment('');
-    } catch (err) {
-      setError(err.message);
-    }
+    const { problem: updated } = await api.addValidation(token, id, comment);
+    setProblem(updated);
+    setComment('');
   }
 
-  async function removeValidation(validationId) {
+  async function rawRemoveValidation(validationId) {
     const { problem: updated } = await api.removeValidation(token, id, validationId);
     setProblem(updated);
   }
 
-  async function submitComment(e) {
+  async function rawSubmitComment(e) {
     e.preventDefault();
     if (!newComment.trim()) return;
     const { problem: updated } = await api.addComment(token, id, newComment.trim());
@@ -126,7 +124,7 @@ export default function ProblemDetail() {
     setNewComment('');
   }
 
-  async function submitReply(e, parentId) {
+  async function rawSubmitReply(e, parentId) {
     e.preventDefault();
     if (!replyText.trim()) return;
     const { problem: updated } = await api.addComment(token, id, replyText.trim(), parentId);
@@ -135,21 +133,17 @@ export default function ProblemDetail() {
     setReplyingTo(null);
   }
 
-  async function removeComment(commentId) {
+  async function rawRemoveComment(commentId) {
     const { problem: updated } = await api.removeComment(token, id, commentId);
     setProblem(updated);
   }
 
-  async function handlePublish() {
-    try {
-      const { problem: updated } = await api.publishProblem(token, id);
-      setProblem(updated);
-    } catch (err) {
-      setError(err.message);
-    }
+  async function rawHandlePublish() {
+    const { problem: updated } = await api.publishProblem(token, id);
+    setProblem(updated);
   }
 
-  async function toggleArchive() {
+  async function rawToggleArchive() {
     if (problem.status === 'archived') {
       const { problem: updated } = await api.unarchiveProblem(token, id);
       setProblem(updated);
@@ -158,13 +152,13 @@ export default function ProblemDetail() {
     }
   }
 
-  async function confirmArchive(reason) {
+  async function rawConfirmArchive(reason) {
     const { problem: updated } = await api.archiveProblem(token, id, reason);
     setProblem(updated);
     setDialog(null);
   }
 
-  async function handleDelete() {
+  async function rawHandleDelete() {
     await api.deleteProblem(token, id);
     navigate('/');
   }
@@ -176,8 +170,26 @@ export default function ProblemDetail() {
   const topLevelComments = allComments.filter((c) => !c.parentComment);
   const repliesFor = (commentId) => allComments.filter((c) => String(c.parentComment) === String(commentId));
 
+  const guard = makeGuard(setActionError);
+  const saveProblem = guard(rawSaveProblem);
+  const saveSolution = guard(rawSaveSolution);
+  const handleDeleteSolution = guard(rawHandleDeleteSolution);
+  const submitValidation = guard(rawSubmitValidation);
+  const removeValidation = guard(rawRemoveValidation);
+  const submitComment = guard(rawSubmitComment);
+  const submitReply = guard(rawSubmitReply);
+  const removeComment = guard(rawRemoveComment);
+  const handlePublish = guard(rawHandlePublish);
+  const toggleArchive = guard(rawToggleArchive);
+  const confirmArchive = guard(rawConfirmArchive);
+  const handleDelete = guard(rawHandleDelete);
   return (
     <div className="max-w-3xl mx-auto px-6 py-8 space-y-6">
+      {actionError && (
+        <p role="alert" className="rounded border border-rust px-4 py-3 text-rust">
+          {actionError}
+        </p>
+      )}
       <Link to={problem.isDraft ? '/my-entries' : '/'} className="inline-flex items-center gap-1.5 text-sm font-mono text-navy hover:underline">
         <ArrowLeft size={15} /> {problem.isDraft ? 'Back to My Entries' : 'Back to entries'}
       </Link>
