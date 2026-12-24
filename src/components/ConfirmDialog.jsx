@@ -35,6 +35,7 @@ export default function ConfirmDialog({
   cancelLabel = 'Cancel',
   danger = false,
   withInput = false,
+  hideCancel = false,
   inputPlaceholder = '',
   onConfirm,
   onCancel,
@@ -75,9 +76,11 @@ export default function ConfirmDialog({
         )}
 
         <div className="flex gap-3 justify-end">
-          <button onClick={onCancel} className="font-mono text-sm text-muted px-3 py-2">
-            {cancelLabel}
-          </button>
+          {!hideCancel && (
+            <button onClick={onCancel} className="font-mono text-sm text-muted px-3 py-2">
+              {cancelLabel}
+            </button>
+          )}
           <button
             onClick={() => onConfirm(value)}
             className={`font-mono text-sm font-semibold px-4 py-2 text-paper ${danger ? 'bg-rust' : 'bg-navy'}`}

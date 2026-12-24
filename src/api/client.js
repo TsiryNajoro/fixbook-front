@@ -4,7 +4,7 @@ const RETRYABLE = new Set([502, 503, 504]);
 const MAX_ATTEMPTS = 4;
 const TIMEOUT_MS = 4000;
 const RETRY_DELAY_MS = 500;
-const WRITE_TIMEOUT_MS = 15000;
+const WRITE_TIMEOUT_MS = 6000;
 const WRITE_UNAVAILABLE = 'Saving is temporarily unavailable. Please try again in a moment.';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
