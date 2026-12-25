@@ -69,25 +69,26 @@ describe('entry page when saving is unavailable', () => {
     vi.stubGlobal('fetch', fetchMock);
   });
 
-  it('shows a clear alert and keeps the entry on screen when a comment cannot be saved', async () => {
+  it('shows a centered pop-up, keeps the entry on screen, and closes on OK', async () => {
     serve(baseProblem);
     renderPage();
     const box = await screen.findByPlaceholderText('Add a comment…');
     await userEvent.type(box, 'Hello{enter}');
 
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toMatch(/Saving is temporarily unavailable/);
+    expect(await screen.findByText(/Saving is temporarily unavailable/)).toBeTruthy();
     expect(screen.getAllByText('Disk full on node').length).toBeGreaterThan(0);
+
+    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(screen.queryByText(/Saving is temporarily unavailable/)).toBeNull();
   });
 
-  it('shows the same alert when a validation cannot be saved', async () => {
+  it('shows the same pop-up when a validation cannot be saved', async () => {
     serve(withSolution);
     renderPage();
     const box = await screen.findByPlaceholderText('Optional comment…');
     await userEvent.type(box, 'Looks good{enter}');
 
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toMatch(/Saving is temporarily unavailable/);
+    expect(await screen.findByText(/Saving is temporarily unavailable/)).toBeTruthy();
     expect(screen.getAllByText('Disk full on node').length).toBeGreaterThan(0);
   });
 });

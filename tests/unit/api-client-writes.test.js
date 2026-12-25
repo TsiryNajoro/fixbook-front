@@ -46,7 +46,7 @@ describe('API client writes during an outage', () => {
     });
   });
 
-  it('gives a write 15 seconds before giving up', async () => {
+  it('gives a write 6 seconds before giving up', async () => {
     vi.useFakeTimers();
     fetchMock.mockImplementation(
       (_url, { signal }) =>
@@ -60,7 +60,7 @@ describe('API client writes during an outage', () => {
     });
     await vi.advanceTimersByTimeAsync(5000);
     expect(outcome).toBe('pending');
-    await vi.advanceTimersByTimeAsync(11000);
+    await vi.advanceTimersByTimeAsync(2000);
     await call;
     expect(outcome).toMatch(UNAVAILABLE);
   });

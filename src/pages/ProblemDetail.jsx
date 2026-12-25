@@ -185,11 +185,16 @@ export default function ProblemDetail() {
   const handleDelete = guard(rawHandleDelete);
   return (
     <div className="max-w-3xl mx-auto px-6 py-8 space-y-6">
-      {actionError && (
-        <p role="alert" className="rounded border border-rust px-4 py-3 text-rust">
-          {actionError}
-        </p>
-      )}
+      <ConfirmDialog
+        open={Boolean(actionError)}
+        title="Action failed"
+        message={actionError}
+        confirmLabel="OK"
+        danger
+        hideCancel
+        onConfirm={() => setActionError('')}
+        onCancel={() => setActionError('')}
+      />
       <Link to={problem.isDraft ? '/my-entries' : '/'} className="inline-flex items-center gap-1.5 text-sm font-mono text-navy hover:underline">
         <ArrowLeft size={15} /> {problem.isDraft ? 'Back to My Entries' : 'Back to entries'}
       </Link>
