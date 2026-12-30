@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
+import ServiceNotice from './components/ServiceNotice';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import OAuthCallback from './pages/OAuthCallback';
@@ -20,6 +21,7 @@ export default function App() {
   const { token } = useAuth();
   return (
     <div className="min-h-screen">
+      <ServiceNotice />
       {token && <Navbar />}
       <Routes>
         <Route path="/login" element={<Login />} />
